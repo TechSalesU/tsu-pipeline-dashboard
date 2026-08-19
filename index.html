@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TechSalesU — Outbound Pipeline (live)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Caveat:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--amber:#F0A020;--cream:#F0E8E0;--ink:#1A1A1A;--a300:#F8D08A;--a400:#F5B94A;--a600:#B87818;--creamlt:#F8F0E6;--char:#2D2D2D;--graph:#6B6B6B;--green:#3F7D4F;--red:#B8452A}
+*{box-sizing:border-box} html,body{margin:0;background:var(--cream);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:14px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 28px 60px;position:relative;overflow:hidden}
+.diag{position:absolute;top:0;right:0;width:400px;height:170px;background:var(--amber);clip-path:polygon(100% 0,100% 100%,0 0);pointer-events:none}
+header{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:26px}
+.wordmark{font-family:'Sora',sans-serif;font-weight:800;font-size:22px;letter-spacing:-0.5px} .wordmark b{color:var(--amber);font-weight:800}
+.meta{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1.5px;color:var(--graph);text-transform:uppercase}
+h1{font-family:'Sora',sans-serif;font-weight:800;font-size:44px;letter-spacing:-1.4px;line-height:1.05;margin:6px 0 4px}
+h1 .hl{background:var(--amber);padding:0 8px;box-decoration-break:clone}
+.script{font-family:'Caveat',cursive;font-weight:600;font-size:26px;color:var(--char);transform:rotate(-2deg);display:inline-block;margin-left:10px}
+h2{font-family:'Sora',sans-serif;font-weight:700;font-size:20px;letter-spacing:-0.4px;margin:34px 0 10px}
+.sub-h{color:var(--graph);font-size:13px;margin:-6px 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.tile{background:var(--creamlt);border:1px solid rgba(26,26,26,.12);border-radius:12px;padding:14px 14px 12px}
+.tile.small{padding:10px 12px} .tile-k{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1px;color:var(--graph);text-transform:uppercase}
+.tile-v{font-family:'Sora',sans-serif;font-weight:800;font-size:30px;letter-spacing:-1px;margin-top:4px} .tile.small .tile-v{font-size:22px}
+.tile-s{font-size:11px;color:var(--graph)} .rag{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:8px;vertical-align:middle}
+.card{background:var(--creamlt);border:1px solid rgba(26,26,26,.12);border-radius:14px;padding:18px 18px 12px;margin-top:8px}
+.wbtn{font-family:'Plus Jakarta Sans',sans-serif;font-weight:600;font-size:12px;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:6px 10px;border-radius:999px;margin:0 6px 10px 0;cursor:pointer}
+.wbtn.on{background:var(--ink);color:var(--cream)}
+table{border-collapse:collapse;width:100%;font-size:12.5px} th,td{padding:6px 8px;text-align:right;border-bottom:1px solid rgba(26,26,26,.08);white-space:nowrap}
+th{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.8px;color:var(--graph);text-transform:uppercase;font-weight:500}
+td.sticky,th.sticky{text-align:left;position:sticky;left:0;background:var(--creamlt);font-weight:600} tr.sub td{color:var(--graph);font-weight:400} tr.rate td{font-weight:600}
+td.legacy{color:var(--graph);font-style:italic} .lg{color:var(--a600);margin-left:3px;font-style:normal}
+.scroll{overflow-x:auto} .compact th,.compact td{padding:5px 8px} .compact td:first-child,.compact th:first-child{text-align:left}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media(max-width:900px){.two{grid-template-columns:1fr} .tiles{grid-template-columns:repeat(3,1fr)} h1{font-size:32px} .diag{width:260px;height:120px}}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid rgba(26,26,26,.15);color:var(--graph);font-size:12px}
+.defs{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px} .defs b{color:var(--ink)}
+.pill{display:inline-block;background:var(--ink);color:var(--cream);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:middle}
+.state{padding:40px 0;color:var(--graph);font-size:14px}
+</style></head>
+<body><div class="wrap"><div class="diag"></div>
+<header><div><div class="wordmark">TechSales<b>U</b></div><div class="meta">Outbound pipeline · live dashboard</div><div class="meta" id="updated" style="color:var(--ink);margin-top:6px">Loading…</div></div></header>
+<div id="app"><div class="state">Loading the latest pipeline numbers…</div></div>
+</div>
+
+<script>
+(function(){
+const STAGES=["B","C","D","E","F","G"];
+const NAMES={B:"Opened",C:"Transition",D:"Discovery",E:"Pitched",F:"Booked",G:"Closed"};
+const LONG={B:"Opened (B)",C:"Transition (C)",D:"Discovery (D)",E:"Pitch 15-Min Call (E)",F:"Booked 15-Min Call (F)",G:"Closed Sale (G)"};
+const C={amber:"#F0A020",cream:"#F0E8E0",ink:"#1A1A1A",a600:"#B87818",creamlt:"#F8F0E6",char:"#2D2D2D",graph:"#6B6B6B",green:"#3F7D4F",red:"#B8452A"};
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct=v=>(v==null?"—":v.toFixed(1)+"%");
+const pctS=v=>(v==null?"—":(v>=10?v.toFixed(0):v.toFixed(1))+"%");
+const intv=v=>(v==null?"—":String(Math.round(v)));
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mlabel=m=>{const mm=/^(\d{4})-(\d{2})$/.exec(m);return mm?MON[+mm[2]-1]+" "+mm[1].slice(2):m;};
+const ragCol=r=>({GREEN:C.green,AMBER:C.a600,RED:C.red}[r]||C.graph);
+
+function funnelSVG(w,title,note){
+  const counts=w.counts,sr=w.stage,overall=w.overall.SCR;const W=1120,H=200,bw=150,bh=78,gap=44,x0=10,y0=60;let p=[];
+  p.push(`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" style="font-family:'Plus Jakarta Sans',sans-serif">`);
+  p.push(`<text x="${x0}" y="22" font-family="JetBrains Mono, monospace" font-size="11" fill="${C.graph}" letter-spacing="1.5">${esc(title.toUpperCase())}</text>`);
+  if(note)p.push(`<text x="${x0}" y="40" font-size="12" fill="${C.graph}">${esc(note)}</text>`);
+  STAGES.forEach((s,i)=>{const x=x0+i*(bw+gap),fill=s!=="G"?C.creamlt:C.ink,tc=s!=="G"?C.ink:C.cream;
+    p.push(`<rect x="${x}" y="${y0}" width="${bw}" height="${bh}" rx="10" fill="${fill}" stroke="${C.ink}" stroke-width="1.5"/>`);
+    p.push(`<text x="${x+14}" y="${y0+24}" font-family="JetBrains Mono, monospace" font-size="11" fill="${tc}" opacity="0.8">${s}</text>`);
+    p.push(`<text x="${x+14}" y="${y0+50}" font-family="Sora, sans-serif" font-weight="800" font-size="26" fill="${tc}" letter-spacing="-0.5">${intv(counts[s]||0)}</text>`);
+    p.push(`<text x="${x+bw-14}" y="${y0+24}" text-anchor="end" font-size="12" font-weight="600" fill="${tc}">${NAMES[s]}</text>`);
+    if(i<STAGES.length-1){const ax=x+bw,key=s+">"+STAGES[i+1],r=sr[key];
+      p.push(`<line x1="${ax+4}" y1="${y0+bh/2}" x2="${ax+gap-6}" y2="${y0+bh/2}" stroke="${C.ink}" stroke-width="1.5"/>`);
+      p.push(`<polygon points="${ax+gap-6},${y0+bh/2-5} ${ax+gap},${y0+bh/2} ${ax+gap-6},${y0+bh/2+5}" fill="${C.ink}"/>`);
+      p.push(`<text x="${ax+gap/2}" y="${y0+bh/2-12}" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="13" fill="${C.ink}">${pctS(r)}</text>`);
+      p.push(`<text x="${ax+gap/2}" y="${y0+bh+22}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="${C.graph}">${key}</text>`);}
+  });
+  const ox=x0+5*(bw+gap)+bw-6;
+  p.push(`<rect x="${ox-150}" y="${y0+bh+30}" width="150" height="30" fill="${C.amber}"/>`);
+  p.push(`<text x="${ox-75}" y="${y0+bh+51}" text-anchor="middle" font-family="Sora, sans-serif" font-weight="800" font-size="15" fill="${C.ink}">B&gt;G ${pct(overall)}</text>`);
+  p.push(`<text x="${ox-160}" y="${y0+bh+51}" text-anchor="end" font-size="12" fill="${C.graph}">overall close rate from Opened</text></svg>`);
+  return p.join("");
+}
+function barsSVG(months,series,title){
+  const W=1120,H=240,L=50,R=20,T=30,Bm=40,n=months.length||1,keys=Object.keys(series);
+  const maxv=Math.max(1,...keys.map(k=>Math.max(0,...series[k])));const gw=(W-L-R)/n,bw=Math.min(26,gw/(keys.length+1)),cols=[C.ink,C.graph,C.amber];let p=[];
+  p.push(`<svg viewBox="0 0 ${W} ${H}" width="100%" style="font-family:'Plus Jakarta Sans',sans-serif">`);
+  p.push(`<text x="${L}" y="18" font-family="JetBrains Mono, monospace" font-size="11" fill="${C.graph}" letter-spacing="1.5">${esc(title.toUpperCase())}</text>`);
+  for(let g=0;g<5;g++){const y=T+(H-T-Bm)*(1-g/4);p.push(`<line x1="${L}" y1="${y.toFixed(1)}" x2="${W-R}" y2="${y.toFixed(1)}" stroke="${C.ink}" stroke-opacity="0.08"/><text x="${L-8}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="10" fill="${C.graph}">${Math.round(maxv*g/4)}</text>`);}
+  months.forEach((m,i)=>{const bx=L+i*gw+(gw-bw*keys.length)/2;keys.forEach((k,j)=>{const v=series[k][i]||0,h=(H-T-Bm)*(v/maxv),x=bx+j*bw,y=H-Bm-h;p.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-3).toFixed(1)}" height="${h.toFixed(1)}" fill="${cols[j%3]}" rx="2"><title>${esc(k)} ${mlabel(m)}: ${v}</title></rect>`);});
+    p.push(`<text x="${(L+i*gw+gw/2).toFixed(1)}" y="${H-Bm+16}" text-anchor="middle" font-size="11" fill="${C.char}">${mlabel(m)}</text>`);});
+  let lx=W-R-keys.reduce((a,k)=>a+20+7*k.length+18,0);keys.forEach((k,j)=>{p.push(`<rect x="${lx}" y="8" width="12" height="12" fill="${cols[j%3]}" rx="2"/><text x="${lx+16}" y="18" font-size="11" fill="${C.char}">${esc(k)}</text>`);lx+=20+7*k.length+18;});
+  return p.join("")+"</svg>";
+}
+function linesSVG(months,series,title){
+  const W=1120,H=220,L=50,R=20,T=30,Bm=40,n=Math.max(months.length,1),keys=Object.keys(series);
+  const vals=keys.flatMap(k=>series[k].filter(v=>v!=null));let maxv=Math.max(1,...vals);maxv=Math.max(5,(Math.floor(maxv/5)+1)*5);
+  const gw=(W-L-R)/n,cols=[C.ink,C.amber,C.graph];let p=[];
+  p.push(`<svg viewBox="0 0 ${W} ${H}" width="100%" style="font-family:'Plus Jakarta Sans',sans-serif">`);
+  p.push(`<text x="${L}" y="18" font-family="JetBrains Mono, monospace" font-size="11" fill="${C.graph}" letter-spacing="1.5">${esc(title.toUpperCase())}</text>`);
+  for(let g=0;g<5;g++){const y=T+(H-T-Bm)*(1-g/4);p.push(`<line x1="${L}" y1="${y.toFixed(1)}" x2="${W-R}" y2="${y.toFixed(1)}" stroke="${C.ink}" stroke-opacity="0.08"/><text x="${L-8}" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="10" fill="${C.graph}">${(maxv*g/4).toFixed(0)}%</text>`);}
+  keys.forEach((k,j)=>{const pts=[];series[k].forEach((v,i)=>{if(v==null)return;pts.push([L+i*gw+gw/2,H-Bm-(H-T-Bm)*(v/maxv),v]);});
+    if(pts.length>=2)p.push(`<polyline points="${pts.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ")}" fill="none" stroke="${cols[j%3]}" stroke-width="2.5" stroke-linejoin="round"/>`);
+    pts.forEach(q=>p.push(`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="${cols[j%3]}"><title>${esc(k)}: ${q[2]}%</title></circle>`));
+    const lx=W-R-(keys.length-j)*110;p.push(`<rect x="${lx}" y="8" width="12" height="12" fill="${cols[j%3]}" rx="2"/><text x="${lx+16}" y="18" font-size="11" fill="${C.char}">${esc(k)}</text>`);});
+  months.forEach((m,i)=>p.push(`<text x="${(L+i*gw+gw/2).toFixed(1)}" y="${H-Bm+16}" text-anchor="middle" font-size="11" fill="${C.char}">${mlabel(m)}</text>`));
+  return p.join("")+"</svg>";
+}
+
+function render(M){
+  const app=document.getElementById("app");
+  const months=(M.months||[]).slice(-12),legacy=M.legacy||{},act=M.activity||{},coh=M.cohort||{},tm=(M.today||"").slice(0,7);
+  const actNow=act[tm]||{};const tgtByStage={};(M.targets||[]).forEach(t=>{if(t.kind==="count")tgtByStage[t.stage]=t;});
+  let upd=M.today;try{const g=new Date(M.generated_at);upd=g.toLocaleString("en-AU",{weekday:"short",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Australia/Sydney"})+" Sydney";}catch(e){}
+  document.getElementById("updated").textContent="Updated "+upd+" · refreshed daily 07:00 Sydney";
+  const LG='<span class="lg" title="legacy month (sheet tally)">†</span>',MT='<span class="lg" title="maturing — younger than the median open→close cycle">◔</span>';
+  let h=[];
+  h.push(`<h1>The pipeline, <span class="hl">event-dated.</span><span class="script">not vibes</span></h1>`);
+  h.push(`<div class="sub-h">Opened → Transition → Discovery → Pitched → Booked → Closed. Every stage counted the day it actually happened; conversion read by cohort. Aggregates only.</div>`);
+  // tiles
+  h.push(`<h2>This month <span class="pill">${esc(mlabel(tm))}</span></h2><div class="tiles">`+STAGES.map(s=>{const t=tgtByStage[s];const rag=t&&t.rag?`<span class="rag" style="background:${ragCol(t.rag)}" title="${esc(t.name)}: ${t.actual} vs target ${t.monthly}"></span>`:"";return `<div class="tile"><div class="tile-k">${s} · ${NAMES[s]}</div><div class="tile-v">${actNow[s]||0}${rag}</div><div class="tile-s">this month · event-dated</div></div>`;}).join("")+`</div>`);
+  // windows
+  const W=M.windows||{};const wins=[["combined","All months (legacy Mar–Jul + ledger era)",W.combined,"Legacy sheet tallies plus event-dated ledger data."],["ledger_all","Ledger era (since cutover)",W.ledger_all,"Event-dated data since "+(M.cutover_date||"")+"."],["trailing_90","Trailing 90 days",W.trailing_90,"Prospects opened in the last 90 days."],["matured","Matured cohorts",W.matured,"Cohorts older than the median open→close cycle."]];
+  if(W.legacy_total)wins.push(["legacy_total","Legacy Mar–Jul (sheet)",W.legacy_total,"From the retired manual tabs."]);
+  const avail=wins.filter(w=>w[2]);const def=(W.ledger_all&&W.ledger_all.counts.B>0)?"ledger_all":"combined";
+  h.push(`<h2>The outbound sales process</h2><div class="sub-h">Stage rates on the arrows are relative to the previous stage; the highlight is the overall close rate from Opened.</div><div class="card"><div>`+avail.map(w=>`<button class="wbtn${w[0]===def?" on":""}" data-w="${w[0]}">${esc(w[1])}</button>`).join("")+`</div>`+avail.map(w=>`<div class="win" id="win-${w[0]}" style="display:${w[0]===def?"block":"none"}">${funnelSVG(w[2],w[1],w[3])}</div>`).join("")+`</div>`);
+  // activity table
+  let rows=[`<tr><th class="sticky">Stage</th>`+months.map(m=>`<th>${mlabel(m)}${(legacy[m]&&!act[m])?LG:""}</th>`).join("")+`</tr>`];
+  STAGES.forEach(s=>rows.push(`<tr><td class="sticky">${LONG[s]}</td>`+months.map(m=>act[m]?`<td>${act[m][s]||0}</td>`:(legacy[m]?`<td class="legacy">${legacy[m].counts[s]||0}</td>`:`<td>—</td>`)).join("")+`</tr>`));
+  [["inbound_B","of which inbound (B)"],["held","15-min calls held"],["noshow","no-shows"],["sc_booked","sales calls booked"],["sc_held","sales calls held"],["lost","lost / exited"],["reactivations","reactivation sends"]].forEach(([k,lab])=>rows.push(`<tr class="sub"><td class="sticky">${lab}</td>`+months.map(m=>`<td>${act[m]?(act[m][k]||0):"—"}</td>`).join("")+`</tr>`));
+  h.push(`<h2>Month on month — activity view</h2><div class="sub-h">Flows: each row counts prospects who reached that stage during the month. † legacy months from the retired sheet (cohort tallies).</div><div class="card scroll"><table>${rows.join("")}</table></div>`);
+  // cohort table
+  rows=[`<tr><th class="sticky">Cohort (opened in)</th>`+months.map(m=>`<th>${mlabel(m)}${(legacy[m]&&!coh[m])?LG:""}${(coh[m]&&coh[m].maturing)?MT:""}</th>`).join("")+`</tr>`];
+  STAGES.forEach(s=>rows.push(`<tr><td class="sticky">${LONG[s]}</td>`+months.map(m=>coh[m]?`<td>${coh[m].counts[s]||0}</td>`:(legacy[m]?`<td class="legacy">${legacy[m].counts[s]||0}</td>`:`<td>—</td>`)).join("")+`</tr>`));
+  [["IRR B>C","IRR"],["PRR B>D","PRR"],["CPR B>E","CPR"],["ABR B>F","ABR"],["SCR B>G","SCR"]].forEach(([lab,k])=>rows.push(`<tr class="rate"><td class="sticky">${lab}</td>`+months.map(m=>{const src=coh[m]||legacy[m];return `<td class="${(legacy[m]&&!coh[m])?"legacy":""}">${src?pct(src.overall[k]):"—"}</td>`;}).join("")+`</tr>`));
+  [["B","C"],["C","D"],["D","E"],["E","F"],["F","G"]].forEach(([a,b])=>rows.push(`<tr class="rate sub"><td class="sticky">${a}&gt;${b}</td>`+months.map(m=>{const src=coh[m]||legacy[m];return `<td class="${(legacy[m]&&!coh[m])?"legacy":""}">${src?pct(src.stage[a+">"+b]):"—"}</td>`;}).join("")+`</tr>`));
+  h.push(`<h2>Month on month — cohort view</h2><div class="sub-h">Each cohort = prospects opened that month; later stages update the cohort. ◔ maturing (younger than the median open→close cycle of ${(M.data_quality||{}).maturity_days} days) — rates will still rise.</div><div class="card scroll"><table>${rows.join("")}</table></div>`);
+  // charts
+  const ser=s=>months.map(m=>act[m]?(act[m][s]||0):(legacy[m]?(legacy[m].counts[s]||0):0));
+  const rs=k=>months.map(m=>{const src=coh[m]||legacy[m];return src?src.overall[k]:null;});
+  h.push(`<div class="card">${barsSVG(months,{"Opened (B)":ser("B"),"Booked (F)":ser("F"),"Closed (G)":ser("G")},"Volume by month — opened · booked · closed")}</div>`);
+  h.push(`<div class="card" style="margin-top:14px">${linesSVG(months,{"ABR B>F":rs("ABR"),"SCR B>G":rs("SCR"),"PRR B>D":rs("PRR")},"Cohort conversion by month — relative to Opened")}</div>`);
+  // pipeline now
+  const pn=M.pipeline_now||{by_stage:{},waiting_on:{}};
+  h.push(`<h2>Open pipeline right now</h2><div class="tiles">`+STAGES.slice(0,5).map(s=>`<div class="tile small"><div class="tile-k">${s} · ${NAMES[s]}</div><div class="tile-v">${pn.by_stage[s]||0}</div><div class="tile-s">open now</div></div>`).join("")+`<div class="tile small"><div class="tile-k">Waiting on prospect</div><div class="tile-v">${pn.waiting_on.prospect||0}</div><div class="tile-s">unconfirmed sends: ${pn.waiting_on["joe-unconfirmed"]||0}</div></div></div>`);
+  // post-call & velocity
+  const pc=M.post_call||{},vel=M.velocity||{};
+  h.push(`<div class="two"><div><h2>Post-call funnel</h2><div class="tiles" style="grid-template-columns:repeat(3,1fr)">`+[["booked","Booked (F)"],["held","15-min held"],["noshow","No-shows"],["sc_booked","Sales calls booked"],["sc_held","Sales calls held"],["closed","Closed (G)"]].map(([k,l])=>`<div class="tile small"><div class="tile-k">${l}</div><div class="tile-v">${pc[k]||0}</div></div>`).join("")+`</div></div><div><h2>Velocity (median days)</h2><div class="tiles" style="grid-template-columns:repeat(4,1fr)">`+Object.keys(vel).map(k=>`<div class="tile small"><div class="tile-k">${k}</div><div class="tile-v">${vel[k].median_days==null?"—":Math.round(vel[k].median_days)+"d"}</div><div class="tile-s">median · n=${vel[k].n}</div></div>`).join("")+`</div></div></div>`);
+  // splits
+  const split=(title,data)=>{let r=[`<tr><th>${title}</th><th>n</th>`+STAGES.map(s=>`<th>${s}</th>`).join("")+`<th>ABR</th><th>SCR</th></tr>`];Object.keys(data).forEach(k=>{const v=data[k];r.push(`<tr><td>${esc(k)}</td><td>${v.n}</td>`+STAGES.map(s=>`<td>${v.counts[s]}</td>`).join("")+`<td>${pct(v.overall.ABR)}</td><td>${pct(v.overall.SCR)}</td></tr>`);});return `<table class="compact">${r.join("")}</table>`;};
+  h.push(`<h2>Outbound vs inbound · persona</h2><div class="two"><div class="card scroll">${split("Source",M.by_source||{})}</div><div class="card scroll">${split("Persona",M.by_persona||{})}</div></div>`);
+  // targets
+  let tr=[`<tr><th>Target</th><th>This month</th><th>Target</th><th>Performance</th><th>RAG</th></tr>`];(M.targets||[]).forEach(t=>{const u=t.unit||"";tr.push(`<tr><td>${esc(t.name)}</td><td>${t.actual==null?"—":t.actual+u}</td><td>${t.monthly}${u}</td><td>${pct(t.performance_pct)}</td><td><span class="rag" style="background:${ragCol(t.rag)}"></span> ${t.rag||"n/a"}</td></tr>`);});
+  h.push(`<h2>Targets</h2><div class="card scroll"><table class="compact">${tr.join("")}</table><div class="sub-h" style="margin-top:8px">RAG per the KPI legend: red &lt;80% of target · amber 80–90% · green &gt;90%.</div></div>`);
+  const d=M.definitions||{},dq=M.data_quality||{};
+  h.push(`<footer><div class="defs"><div><b>Activity view.</b> ${esc(d.activity||"")}</div><div><b>Cohort view.</b> ${esc(d.cohort||"")}</div><div><b>Rates.</b> ${esc(d.rates||"")}</div><div><b>Legacy.</b> ${esc(d.legacy||"")}</div></div><div style="margin-top:12px" class="meta">Prospects ${dq.prospects||0} (ledger era ${dq.ledger_era_prospects||0} · legacy-synced ${dq.legacy_synced_prospects||0}) · events ${dq.events||0} · pending dates ${dq.pending_dates||0} · cutover ${esc(dq.cutover_date||"")} · TechSalesU Pte. Ltd. — pipeline publisher v1</div></footer>`);
+  app.innerHTML=h.join("");
+  document.querySelectorAll(".wbtn").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".wbtn").forEach(x=>x.classList.remove("on"));b.classList.add("on");document.querySelectorAll(".win").forEach(w=>w.style.display="none");const el=document.getElementById("win-"+b.dataset.w);if(el)el.style.display="block";}));
+}
+function fail(msg){document.getElementById("app").innerHTML='<div class="state">'+esc(msg)+'</div>';document.getElementById("updated").textContent="Unavailable";}
+async function boot(){
+  if(window.__METRICS__){render(window.__METRICS__);return;}
+  const qs=new URLSearchParams(location.search);let url=qs.get("src");
+  try{
+    if(!url){const cfg=await fetch("config.json",{cache:"no-store"});if(cfg.ok){const c=await cfg.json();url=c.metrics_url;}}
+    if(!url){fail("No data source configured yet. Add config.json with {\"metrics_url\": \"…\"} next to this page.");return;}
+    const r=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const M=await r.json();if(!M||!M.months)throw new Error("unexpected payload");render(M);
+  }catch(e){fail("Could not load the latest numbers ("+e.message+"). Try again in a minute; the daily publisher writes metrics.json every morning at 07:00 Sydney.");}
+}
+boot();
+})();
+</script></body></html>
