@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TechSalesU — Outbound Pipeline (live)</title>
+<title>TechSalesU — Sales Pipeline (live)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Caveat:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 :root{--amber:#F0A020;--cream:#F0E8E0;--ink:#1A1A1A;--a300:#F8D08A;--a400:#F5B94A;--a600:#B87818;--creamlt:#F8F0E6;--char:#2D2D2D;--graph:#6B6B6B;--green:#3F7D4F;--red:#B8452A}
@@ -35,7 +35,7 @@ footer{margin-top:40px;padding-top:14px;border-top:1px solid rgba(26,26,26,.15);
 .state{padding:40px 0;color:var(--graph);font-size:14px}
 </style></head>
 <body><div class="wrap"><div class="diag"></div>
-<header><div><div class="wordmark">TechSales<b>U</b></div><div class="meta">Outbound pipeline · live dashboard</div><div class="meta" id="updated" style="color:var(--ink);margin-top:6px">Loading…</div></div></header>
+<header><div><div class="wordmark">TechSales<b>U</b></div><div class="meta">Sales pipeline · all channels · live dashboard</div><div class="meta" id="updated" style="color:var(--ink);margin-top:6px">Loading…</div></div></header>
 <div id="app"><div class="state">Loading the latest pipeline numbers…</div></div>
 </div>
 
@@ -101,55 +101,167 @@ function linesSVG(months,series,title){
   return p.join("")+"</svg>";
 }
 
+const ANGLE_LEGEND={
+  "5B":"They opened up about a real pain → pitched off that disclosure",
+  "5C-call":"They asked for the call themselves (hot signal, 1-hour SLA)",
+  "5C-pricing":"They asked about pricing → honest range, routed to the call",
+  "5C-program":"They asked about the program → answer-first + call offer",
+  "5D":"Doing well, growth-minded → short get-to-know call, future-focused",
+  "5E":"Senior / advanced seller → peer 'feedback on your process' frame",
+  "5F":"Nuanced / technical situation → significance play into the call",
+  "5G":"Wants the content, won't pay coaching → genuine-help frame"};
+const PATTERN_LEGEND={
+  "1":"Profile-observation restart — mention something specific from their profile or activity",
+  "2":"Apology-recovery — own the lapsed thread after they'd disclosed something real (2–8 wks dormant)",
+  "3":"They came back on their own → direct pitch, no fresh discovery (highest-converting return)",
+  "4":"“Btw” + a specific piece of value",
+  "5":"Plateaued conversation → preempt-as-authority (never “anything else I can help with?”)",
+  "6":"Busy signals → phone-pitch + 1-pager easy-out",
+  "7":"(see playbook §13)",
+  "8":"“Recently did a training” — a fresh reason to reconnect",
+  "9":"Positive-but-not-now recovery — affirm + forward anchor + tailored challenge + multi-format offer",
+  "10":"Ghosted after the call pitch → step down to a video",
+  "11":"Ghosted after a video that landed too early → premature-video recovery",
+  "12":"Said yes to a recording → sequence topics, worksheets, walkthrough-call offers",
+  "13":"Joe went quiet on their question → answer it first + “snowed under” + bridge",
+  "14":"Standardised inbox-bump (“so we don't mutually get snowed under”)",
+  "15":"Life-event / health deferral — accept fully, door open, passive content"};
+
 function render(M){
   const app=document.getElementById("app");
   const months=(M.months||[]).slice(-12),legacy=M.legacy||{},act=M.activity||{},coh=M.cohort||{},tm=(M.today||"").slice(0,7);
-  const actNow=act[tm]||{};const tgtByStage={};(M.targets||[]).forEach(t=>{if(t.kind==="count")tgtByStage[t.stage]=t;});
   let upd=M.today;try{const g=new Date(M.generated_at);upd=g.toLocaleString("en-AU",{weekday:"short",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Australia/Sydney"})+" Sydney";}catch(e){}
-  document.getElementById("updated").textContent="Updated "+upd+" · refreshed daily 07:00 Sydney";
-  const LG='<span class="lg" title="legacy month (sheet tally)">†</span>',MT='<span class="lg" title="maturing — younger than the median open→close cycle">◔</span>';
+  document.getElementById("updated").textContent="Updated "+upd+" · refreshed every morning ~06:30–07:00 Sydney";
+  const LG='<span class="lg" title="legacy month (sheet tally)">†</span>',MT='<span class="lg" title="journey still in progress — this group joined less than a typical join→close cycle ago; rates will keep rising">◔</span>';
+  const money=v=>(v==null?"—":"$"+Math.round(v).toLocaleString("en-US"));
+  const legend=M.rag_legend||{red_below_pct:80,amber_below_pct:90};
+  const ragOf=perf=>perf==null?null:(perf<legend.red_below_pct?"RED":(perf<legend.amber_below_pct?"AMBER":"GREEN"));
+  const FW=M.funnel_windows||{};const RBS=M.revenue_by_source||{};const stl=M.speed_to_lead||{};
+  const targets=M.targets||[];const pn=M.pipeline_now||{by_stage:{},waiting_on:{}};
   let h=[];
   h.push(`<h1>The pipeline, <span class="hl">event-dated.</span><span class="script">not vibes</span></h1>`);
-  h.push(`<div class="sub-h">Opened → Transition → Discovery → Pitched → Booked → Closed. Every stage counted the day it actually happened; conversion read by cohort. Aggregates only.</div>`);
-  // tiles
-  h.push(`<h2>This month <span class="pill">${esc(mlabel(tm))}</span></h2><div class="tiles">`+STAGES.map(s=>{const t=tgtByStage[s];const rag=t&&t.rag?`<span class="rag" style="background:${ragCol(t.rag)}" title="${esc(t.name)}: ${t.actual} vs target ${t.monthly}"></span>`:"";return `<div class="tile"><div class="tile-k">${s} · ${NAMES[s]}</div><div class="tile-v">${actNow[s]||0}${rag}</div><div class="tile-s">this month · event-dated</div></div>`;}).join("")+`</div>`);
-  // windows
-  const W=M.windows||{};const wins=[["combined","All months (legacy Mar–Jul + ledger era)",W.combined,"Legacy sheet tallies plus event-dated ledger data."],["ledger_all","Ledger era (since cutover)",W.ledger_all,"Event-dated data since "+(M.cutover_date||"")+"."],["trailing_90","Trailing 90 days",W.trailing_90,"Prospects opened in the last 90 days."],["matured","Matured cohorts",W.matured,"Cohorts older than the median open→close cycle."]];
-  if(W.legacy_total)wins.push(["legacy_total","Legacy Mar–Jul (sheet)",W.legacy_total,"From the retired manual tabs."]);
-  const avail=wins.filter(w=>w[2]);const def=(W.ledger_all&&W.ledger_all.counts.B>0)?"ledger_all":"combined";
-  h.push(`<h2>The outbound sales process</h2><div class="sub-h">Stage rates on the arrows are relative to the previous stage; the highlight is the overall close rate from Opened.</div><div class="card"><div>`+avail.map(w=>`<button class="wbtn${w[0]===def?" on":""}" data-w="${w[0]}">${esc(w[1])}</button>`).join("")+`</div>`+avail.map(w=>`<div class="win" id="win-${w[0]}" style="display:${w[0]===def?"block":"none"}">${funnelSVG(w[2],w[1],w[3])}</div>`).join("")+`</div>`);
-  // activity table
+  h.push(`<div class="sub-h">Every prospect conversation reports itself; this page adds it up. All channels — inbound (content, people who message first) and outbound (cold DMs) — one funnel: Opened → Transition → Discovery → Pitched → Booked → Closed. A stage counts when the <b>prospect</b> gets there, on the day it happened.</div>`);
+
+  // ================= HEADLINE SCORECARD =================
+  const perfVals=targets.map(t=>t.performance_pct).filter(v=>v!=null);
+  const perfAvg=perfVals.length?perfVals.reduce((a,b)=>a+b,0)/perfVals.length:null;
+  const bg=targets.find(t=>t.step==="B>G")||{};
+  const actNow=act[tm]||{};const revAllM=((M.revenue||{}).by_month||{})[tm]||0;
+  const openNow=Object.values(pn.by_stage||{}).reduce((a,b)=>a+b,0);
+  h.push(`<h2>Scoreboard</h2><div class="sub-h">The macro read: how the machine is running vs the best it has ever run. Details for every number are further down.</div><div class="tiles">`+
+    `<div class="tile"><div class="tile-k">Performance to target</div><div class="tile-v">${perfAvg==null?"—":Math.round(perfAvg)+"%"}<span class="rag" style="background:${ragCol(ragOf(perfAvg))}"></span></div><div class="tile-s">avg across all funnel steps, last 90 days vs best ever</div></div>`+
+    `<div class="tile"><div class="tile-k">End-to-end close rate</div><div class="tile-v">${bg.current==null?"—":bg.current.toFixed(1)+"%"}<span class="rag" style="background:${ragCol(bg.rag&&bg.performance_pct!=null?ragOf(bg.performance_pct):null)}"></span></div><div class="tile-s">Opened → Closed, last 90d · best ever ${bg.target==null?"—":bg.target.toFixed(1)+"%"}</div></div>`+
+    `<div class="tile"><div class="tile-k">Calls booked · closed</div><div class="tile-v">${actNow.F||0} · ${actNow.G||0}</div><div class="tile-s">this month (${esc(mlabel(tm))})</div></div>`+
+    `<div class="tile"><div class="tile-k">Revenue this month</div><div class="tile-v">${money(revAllM)}</div><div class="tile-s">closed-won, USD</div></div>`+
+    `<div class="tile"><div class="tile-k">Speed to lead</div><div class="tile-v">${stl.median_days==null?"—":(stl.median_days===0?"same day":Math.round(stl.median_days)+"d")}</div><div class="tile-s">median reply time · ${stl.within_1d_pct==null?"—":stl.within_1d_pct+"%"} within a day</div></div>`+
+    `<div class="tile"><div class="tile-k">Open pipeline</div><div class="tile-v">${openNow}</div><div class="tile-s">live conversations right now</div></div></div>`);
+
+  // ================= THE FUNNEL — two-layer filter =================
+  const WINS=[["this_month","This month","People who entered in "+mlabel(tm)+" — early read; conversion still building."],
+              ["trailing_90","Last 90 days","People who entered in the last 90 days — the best read on how things convert right now."],
+              ["all_time","All time","Everything ever tracked — the old spreadsheet months plus everything since. (The old sheet was outbound-only, so its months sit in All / Outbound.)"],
+              ["matured","Full journeys only","Only people who joined 45+ days ago — long enough that whatever was going to happen has happened. NOT 'closed people': it includes wins, losses and ghosts alike; it just excludes people still mid-conversation, whose unfinished journeys drag conversion rates down unfairly. 45 days is the typical join→close time (auto-recalculated from your own data once 5 real closes exist). First group qualifies early October 2026."]];
+  const SRCS=["all","inbound","outbound"];
+  const funnelPane=(src,win)=>{const w=(FW[src]||{})[win];if(!w||!w.counts||!w.counts.B)return `<div class="state">Nothing here yet${win==="matured"?" — nobody has been in the system 45 days yet (tracking began 19 Aug 2026, so the first full journeys appear ~early October). Use “Last 90 days” until then.":win==="this_month"?" this month.":"."}</div>`;return funnelSVG(w,"","");};
+  h.push(`<h2>The funnel — all channels</h2><div class="sub-h">How many people reached each stage and the % that make each jump (arrows). The amber box = of everyone who replied to an opener, the % who became clients. Filter by channel, then by time window.</div><div class="card">`+
+    `<div>${SRCS.map((k,i)=>`<button class="wbtn fsrc${i===0?" on":""}" data-fsrc="${k}">${k==="all"?"All channels":k[0].toUpperCase()+k.slice(1)}</button>`).join("")}<span style="display:inline-block;width:18px"></span>${WINS.map((w,i)=>`<button class="wbtn fwin${i===1?" on":""}" data-fwin="${w[0]}" title="${esc(w[2])}">${w[1]}</button>`).join("")}</div>`+
+    `<div class="sub-h" id="fwin-note" style="margin:6px 0 4px">${esc(WINS[1][2])}</div><div id="funnel-pane">${funnelPane("all","trailing_90")}</div></div>`);
+
+  // ================= Month tables =================
   let rows=[`<tr><th class="sticky">Stage</th>`+months.map(m=>`<th>${mlabel(m)}${(legacy[m]&&!act[m])?LG:""}</th>`).join("")+`</tr>`];
   STAGES.forEach(s=>rows.push(`<tr><td class="sticky">${LONG[s]}</td>`+months.map(m=>act[m]?`<td>${act[m][s]||0}</td>`:(legacy[m]?`<td class="legacy">${legacy[m].counts[s]||0}</td>`:`<td>—</td>`)).join("")+`</tr>`));
   [["inbound_B","of which inbound (B)"],["held","15-min calls held"],["noshow","no-shows"],["sc_booked","sales calls booked"],["sc_held","sales calls held"],["lost","lost / exited"],["reactivations","reactivation sends"]].forEach(([k,lab])=>rows.push(`<tr class="sub"><td class="sticky">${lab}</td>`+months.map(m=>`<td>${act[m]?(act[m][k]||0):"—"}</td>`).join("")+`</tr>`));
-  h.push(`<h2>Month on month — activity view</h2><div class="sub-h">Flows: each row counts prospects who reached that stage during the month. † legacy months from the retired sheet (cohort tallies).</div><div class="card scroll"><table>${rows.join("")}</table></div>`);
-  // cohort table
-  rows=[`<tr><th class="sticky">Cohort (opened in)</th>`+months.map(m=>`<th>${mlabel(m)}${(legacy[m]&&!coh[m])?LG:""}${(coh[m]&&coh[m].maturing)?MT:""}</th>`).join("")+`</tr>`];
+  h.push(`<h2>Month by month — what happened when</h2><div class="sub-h">Each cell counts the people who reached that stage <b>during</b> that month. † months from the retired spreadsheet.</div><div class="card scroll"><table>${rows.join("")}</table></div>`);
+  rows=[`<tr><th class="sticky">Group (entered in)</th>`+months.map(m=>`<th>${mlabel(m)}${(legacy[m]&&!coh[m])?LG:""}${(coh[m]&&coh[m].maturing)?MT:""}</th>`).join("")+`</tr>`];
   STAGES.forEach(s=>rows.push(`<tr><td class="sticky">${LONG[s]}</td>`+months.map(m=>coh[m]?`<td>${coh[m].counts[s]||0}</td>`:(legacy[m]?`<td class="legacy">${legacy[m].counts[s]||0}</td>`:`<td>—</td>`)).join("")+`</tr>`));
   [["IRR B>C","IRR"],["PRR B>D","PRR"],["CPR B>E","CPR"],["ABR B>F","ABR"],["SCR B>G","SCR"]].forEach(([lab,k])=>rows.push(`<tr class="rate"><td class="sticky">${lab}</td>`+months.map(m=>{const src=coh[m]||legacy[m];return `<td class="${(legacy[m]&&!coh[m])?"legacy":""}">${src?pct(src.overall[k]):"—"}</td>`;}).join("")+`</tr>`));
-  [["B","C"],["C","D"],["D","E"],["E","F"],["F","G"]].forEach(([a,b])=>rows.push(`<tr class="rate sub"><td class="sticky">${a}&gt;${b}</td>`+months.map(m=>{const src=coh[m]||legacy[m];return `<td class="${(legacy[m]&&!coh[m])?"legacy":""}">${src?pct(src.stage[a+">"+b]):"—"}</td>`;}).join("")+`</tr>`));
-  h.push(`<h2>Month on month — cohort view</h2><div class="sub-h">Each cohort = prospects opened that month; later stages update the cohort. ◔ maturing (younger than the median open→close cycle of ${(M.data_quality||{}).maturity_days} days) — rates will still rise.</div><div class="card scroll"><table>${rows.join("")}</table></div>`);
-  // charts
+  h.push(`<h2>Month by month — how each month's intake converted</h2><div class="sub-h">Everyone grouped by the month they <b>entered</b>; later wins credited back to that group. ◔ = still settling. Rates: IRR = % who engaged the transition · PRR = % who answered a discovery question · CPR = % who got the call pitch · ABR = % who booked the 15-min call · SCR = % who became a client — all out of that month's Opened.</div><div class="card scroll"><table>${rows.join("")}</table></div>`);
+
+  // ================= Charts =================
   const ser=s=>months.map(m=>act[m]?(act[m][s]||0):(legacy[m]?(legacy[m].counts[s]||0):0));
   const rs=k=>months.map(m=>{const src=coh[m]||legacy[m];return src?src.overall[k]:null;});
-  h.push(`<div class="card">${barsSVG(months,{"Opened (B)":ser("B"),"Booked (F)":ser("F"),"Closed (G)":ser("G")},"Volume by month — opened · booked · closed")}</div>`);
-  h.push(`<div class="card" style="margin-top:14px">${linesSVG(months,{"ABR B>F":rs("ABR"),"SCR B>G":rs("SCR"),"PRR B>D":rs("PRR")},"Cohort conversion by month — relative to Opened")}</div>`);
-  // pipeline now
-  const pn=M.pipeline_now||{by_stage:{},waiting_on:{}};
-  h.push(`<h2>Open pipeline right now</h2><div class="tiles">`+STAGES.slice(0,5).map(s=>`<div class="tile small"><div class="tile-k">${s} · ${NAMES[s]}</div><div class="tile-v">${pn.by_stage[s]||0}</div><div class="tile-s">open now</div></div>`).join("")+`<div class="tile small"><div class="tile-k">Waiting on prospect</div><div class="tile-v">${pn.waiting_on.prospect||0}</div><div class="tile-s">unconfirmed sends: ${pn.waiting_on["joe-unconfirmed"]||0}</div></div></div>`);
-  // post-call & velocity
+  h.push(`<h2>Volume over time</h2><div class="sub-h"><b>Opened</b> = they replied to the first message · <b>Booked</b> = 15-min call locked in the calendar · <b>Closed</b> = paying client. Watch whether grey (booked) and amber (closed) keep pace with black (opened).</div><div class="card">${barsSVG(months,{"Opened — replied":ser("B"),"Booked — call locked":ser("F"),"Closed — client":ser("G")},"People reaching each stage, by month")}</div>`);
+  h.push(`<h2>Conversion over time</h2><div class="sub-h">Of each month's new prospects: <b>PRR</b> = % who answered a discovery question · <b>ABR</b> = % who booked the 15-min call · <b>SCR</b> = % who became a client. Rising lines = converting better, regardless of volume.</div><div class="card">${linesSVG(months,{"Booked a call (ABR)":rs("ABR"),"Became a client (SCR)":rs("SCR"),"Reached discovery (PRR)":rs("PRR")},"Share of each month's intake reaching key stages")}</div>`);
+
+  // ================= Revenue with filters =================
+  const revPane=(src,win)=>{const r=RBS[src]||{};let total,deals,avg,label;
+    if(win==="this_month"){total=(r.by_month||{})[tm]||0;deals=null;avg=null;label="closed-won in "+mlabel(tm);}
+    else if(win==="last_90"){const l=r.last_90||{};total=l.total||0;deals=l.deals||0;avg=l.avg_deal;label="closed-won in the last 90 days";}
+    else{total=r.total||0;deals=r.deals||0;avg=r.avg_deal;label="all closed deals on record";}
+    return `<div class="tiles" style="grid-template-columns:repeat(4,1fr)">`+
+      `<div class="tile"><div class="tile-k">Revenue</div><div class="tile-v">${money(total)}</div><div class="tile-s">${label}</div></div>`+
+      `<div class="tile"><div class="tile-k">Deals</div><div class="tile-v">${deals==null?"—":deals}</div><div class="tile-s">closes counted</div></div>`+
+      `<div class="tile"><div class="tile-k">Average deal</div><div class="tile-v">${money(avg)}</div><div class="tile-s">per closed deal</div></div>`+
+      `<div class="tile"><div class="tile-k">Older closes</div><div class="tile-v">${(M.revenue||{}).unparsed_closes||0}</div><div class="tile-s">without a price on record (not counted)</div></div></div>`;};
+  h.push(`<h2>Revenue</h2><div class="sub-h">From closed deals recorded by the onboarding paperwork — cash value at close, USD.</div><div class="card">`+
+    `<div>${SRCS.map((k,i)=>`<button class="wbtn rsrc${i===0?" on":""}" data-rsrc="${k}">${k==="all"?"All channels":k[0].toUpperCase()+k.slice(1)}</button>`).join("")}<span style="display:inline-block;width:18px"></span>${[["all_time","All time"],["last_90","Last 90 days"],["this_month","This month"]].map((w,i)=>`<button class="wbtn rwin${i===0?" on":""}" data-rwin="${w[0]}">${w[1]}</button>`).join("")}</div><div id="rev-pane">${revPane("all","all_time")}</div></div>`);
+
+  // ================= Open pipeline =================
+  h.push(`<h2>Open pipeline right now</h2><div class="sub-h"><b>What this is:</b> everyone currently in a live conversation, by the furthest stage they've reached — today's workload, not history. <b>So what:</b> big numbers on the left with small numbers on the right = conversations stalling early; "waiting on prospect" is fine, "unconfirmed sends" means drafts that may never have gone out.</div><div class="tiles">`+STAGES.slice(0,5).map(s=>`<div class="tile small"><div class="tile-k">${s} · ${NAMES[s]}</div><div class="tile-v">${pn.by_stage[s]||0}</div><div class="tile-s">open now</div></div>`).join("")+`<div class="tile small"><div class="tile-k">Waiting on prospect</div><div class="tile-v">${pn.waiting_on.prospect||0}</div><div class="tile-s">unconfirmed sends: ${pn.waiting_on["joe-unconfirmed"]||0}</div></div><div class="tile small"><div class="tile-k">Contacted, no reply yet</div><div class="tile-v">${pn.awaiting_first_reply||0}</div><div class="tile-s">not counted in the funnel</div></div></div>`);
+
+  // ================= Post-call & speed =================
   const pc=M.post_call||{},vel=M.velocity||{};
-  h.push(`<div class="two"><div><h2>Post-call funnel</h2><div class="tiles" style="grid-template-columns:repeat(3,1fr)">`+[["booked","Booked (F)"],["held","15-min held"],["noshow","No-shows"],["sc_booked","Sales calls booked"],["sc_held","Sales calls held"],["closed","Closed (G)"]].map(([k,l])=>`<div class="tile small"><div class="tile-k">${l}</div><div class="tile-v">${pc[k]||0}</div></div>`).join("")+`</div></div><div><h2>Velocity (median days)</h2><div class="tiles" style="grid-template-columns:repeat(4,1fr)">`+Object.keys(vel).map(k=>`<div class="tile small"><div class="tile-k">${k}</div><div class="tile-v">${vel[k].median_days==null?"—":Math.round(vel[k].median_days)+"d"}</div><div class="tile-s">median · n=${vel[k].n}</div></div>`).join("")+`</div></div></div>`);
-  // splits
+  h.push(`<div class="two"><div><h2>After the booking</h2><div class="sub-h"><b>So what:</b> where money is won or lost after the calendar fills — watch no-shows vs held, and whether 15-min calls turn into sales calls. Live-tracked data (since Aug 2026).</div><div class="tiles" style="grid-template-columns:repeat(3,1fr)">`+[["booked","Booked (F)"],["held","15-min held"],["noshow","No-shows"],["sc_booked","Sales calls booked"],["sc_held","Sales calls held"],["closed","Closed (G)"]].map(([k,l])=>`<div class="tile small"><div class="tile-k">${l}</div><div class="tile-v">${pc[k]||0}</div></div>`).join("")+`</div></div>`+
+    `<div><h2>Speed</h2><div class="sub-h"><b>Speed to lead</b> = how fast Joe replies once a prospect messages — the single most controllable conversion lever. Below it: how long each funnel jump typically takes (median, live-tracked dates).</div><div class="tiles" style="grid-template-columns:repeat(2,1fr)">`+
+    `<div class="tile"><div class="tile-k">Speed to lead</div><div class="tile-v">${stl.median_days==null?"—":(stl.median_days===0?"same day":Math.round(stl.median_days)+"d")}</div><div class="tile-s">median · ${stl.same_day_pct==null?"—":stl.same_day_pct+"%"} same-day · ${stl.within_1d_pct==null?"—":stl.within_1d_pct+"%"} within a day (n=${stl.n||0}; dates only, so "same day" is the floor)</div></div>`+
+    `<div class="tile"><div class="tile-k">Reply → booked (B&gt;F)</div><div class="tile-v">${(vel["B>F"]&&vel["B>F"].median_days!=null)?Math.round(vel["B>F"].median_days)+"d":"—"}</div><div class="tile-s">median full cycle</div></div></div>`+
+    `<div class="tiles" style="grid-template-columns:repeat(4,1fr);margin-top:10px">`+Object.keys(vel).map(k=>`<div class="tile small"><div class="tile-k">${k}</div><div class="tile-v">${vel[k].median_days==null?"—":Math.round(vel[k].median_days)+"d"}</div><div class="tile-s">median · n=${vel[k].n}</div></div>`).join("")+`</div></div></div>`);
+
+  // ================= What's working =================
+  const ang=M.angle_effectiveness||{},pat=M.pattern_effectiveness||{},ttb=M.touches_to_book||{},lm=M.lead_magnet||{},loss=M.loss||{};
+  let angRows=Object.keys(ang).map(k=>`<tr><td>${esc(ANGLE_LEGEND[k]||"")}<span class="tile-s" style="display:block">${esc(k)}</span></td><td>${ang[k].pitched}</td><td>${ang[k].booked}</td><td>${pct(ang[k].booked_rate)}</td></tr>`).join("");
+  let patRows=Object.keys(pat).map(k=>`<tr><td>${esc(PATTERN_LEGEND[k]||"")}<span class="tile-s" style="display:block">Pattern ${esc(k)}</span></td><td>${pat[k].sends}</td><td>${pat[k].responses}</td><td>${pct(pat[k].response_rate)}</td><td>${pat[k].booked_after}</td></tr>`).join("");
+  h.push(`<h2>What's working</h2><div class="two">`+
+    `<div class="card scroll"><div class="sub-h"><b>Pitch angles</b> — the situation the call was pitched from, and how often it books. Small samples early; judge once n grows.</div><table class="compact"><tr><th>Angle</th><th>Pitched</th><th>Booked</th><th>Book rate</th></tr>${angRows||'<tr><td colspan="4" class="legacy">No pitches with a recorded angle yet.</td></tr>'}</table></div>`+
+    `<div class="card scroll"><div class="sub-h"><b>Reactivation plays</b> — when a quiet conversation is restarted, which play gets replies. Full playbook list below.</div><table class="compact"><tr><th>Play</th><th>Sends</th><th>Replies</th><th>Reply rate</th><th>Booked after</th></tr>${patRows||'<tr><td colspan="5" class="legacy">No reactivation sends recorded yet.</td></tr>'}</table></div></div>`);
+  h.push(`<div class="tiles" style="grid-template-columns:repeat(4,1fr);margin-top:14px">`+
+    `<div class="tile small"><div class="tile-k">Touches to book</div><div class="tile-v">${ttb.median==null?"—":ttb.median}</div><div class="tile-s">median confirmed sends per booking (n=${ttb.n||0}) — effort per booking</div></div>`+
+    `<div class="tile small"><div class="tile-k">Lead magnets — time to deliver</div><div class="tile-v">${lm.median_days_to_fulfil==null?"—":(lm.median_days_to_fulfil===0?"same day":lm.median_days_to_fulfil+"d")}</div><div class="tile-s">median promised → sent (n=${lm.fulfilled_n||0})</div></div>`+
+    `<div class="tile small"><div class="tile-k">Lead magnets owed now</div><div class="tile-v">${lm.owed_now||0}</div><div class="tile-s">should be 0 by end of day</div></div>`+
+    `<div class="tile small"><div class="tile-k">Lost with a reason</div><div class="tile-v">${loss.with_reason||0}/${loss.total_lost||0}</div><div class="tile-s">reasons recorded / total lost</div></div></div>`);
+  // reference table: all reactivation plays
+  h.push(`<details style="margin-top:12px"><summary style="cursor:pointer;font-family:Sora,sans-serif;font-weight:700;font-size:14px">Reference — the 15 reactivation plays (playbook §13)</summary><div class="card scroll" style="margin-top:8px"><table class="compact"><tr><th>#</th><th>The play</th></tr>${Object.keys(PATTERN_LEGEND).sort((a,b)=>+a-+b).map(k=>`<tr><td>Pattern ${k}</td><td style="text-align:left">${esc(PATTERN_LEGEND[k])}</td></tr>`).join("")}</table></div></details>`);
+
+  // ================= Why deals die =================
+  const lc=loss.categories||{};
+  let lossRows=Object.keys(lc).map(c=>`<tr><td>${esc(c)}</td><td>${lc[c].total}</td><td>${esc(Object.entries(lc[c].by_stage||{}).map(([st,n])=>`${st}:${n}`).join("  "))}</td></tr>`).join("");
+  h.push(`<h2>Why deals die</h2><div class="sub-h">Lost reasons, filed into categories (the list grows as new reasons appear). The stage column shows <b>where</b> each kind of loss happens — that's where the fix belongs.</div><div class="card scroll"><table class="compact"><tr><th>Category</th><th>Count</th><th>By stage</th></tr>${lossRows||'<tr><td colspan="3" class="legacy">No categorised losses yet.</td></tr>'}${loss.uncategorized?`<tr><td class="legacy">Not yet categorised</td><td>${loss.uncategorized}</td><td></td></tr>`:""}</table></div>`);
+
+  // ================= Who converts =================
   const split=(title,data)=>{let r=[`<tr><th>${title}</th><th>n</th>`+STAGES.map(s=>`<th>${s}</th>`).join("")+`<th>ABR</th><th>SCR</th></tr>`];Object.keys(data).forEach(k=>{const v=data[k];r.push(`<tr><td>${esc(k)}</td><td>${v.n}</td>`+STAGES.map(s=>`<td>${v.counts[s]}</td>`).join("")+`<td>${pct(v.overall.ABR)}</td><td>${pct(v.overall.SCR)}</td></tr>`);});return `<table class="compact">${r.join("")}</table>`;};
-  h.push(`<h2>Outbound vs inbound · persona</h2><div class="two"><div class="card scroll">${split("Source",M.by_source||{})}</div><div class="card scroll">${split("Persona",M.by_persona||{})}</div></div>`);
-  // targets
-  let tr=[`<tr><th>Target</th><th>This month</th><th>Target</th><th>Performance</th><th>RAG</th></tr>`];(M.targets||[]).forEach(t=>{const u=t.unit||"";tr.push(`<tr><td>${esc(t.name)}</td><td>${t.actual==null?"—":t.actual+u}</td><td>${t.monthly}${u}</td><td>${pct(t.performance_pct)}</td><td><span class="rag" style="background:${ragCol(t.rag)}"></span> ${t.rag||"n/a"}</td></tr>`);});
-  h.push(`<h2>Targets</h2><div class="card scroll"><table class="compact">${tr.join("")}</table><div class="sub-h" style="margin-top:8px">RAG per the KPI legend: red &lt;80% of target · amber 80–90% · green &gt;90%.</div></div>`);
+  const icp=M.icp||{},icpNow=icp[tm]||{};
+  h.push(`<h2>Who converts — channel, persona, market</h2><div class="sub-h"><b>How to read:</b> each row is a group of prospects (live-tracked); n = how many, B–G = how far they got, ABR = % who booked, SCR = % who closed. Compare rows to see where wins come from. New markets appear as rows automatically.</div><div class="two"><div class="card scroll">${split("Channel",M.by_source||{})}</div><div class="card scroll">${split("Persona",M.by_persona||{})}</div></div><div class="card scroll" style="margin-top:14px">${split("Market",M.by_geo||{})}</div>`);
+  h.push(`<div class="tiles" style="grid-template-columns:repeat(3,1fr);margin-top:14px">`+
+    `<div class="tile small"><div class="tile-k">New prospects this month</div><div class="tile-v">${icpNow.new||0}</div><div class="tile-s">entered the pipeline</div></div>`+
+    `<div class="tile small"><div class="tile-k">Core ICP</div><div class="tile-v">${icpNow.core||0}</div><div class="tile-s">SDR/BDR · SMB AE · Commercial AE · MM AE</div></div>`+
+    `<div class="tile small"><div class="tile-k">Adjacent + off-ICP</div><div class="tile-v">${(icpNow.secondary||0)+(icpNow.off_icp||0)}</div><div class="tile-s">adjacent (Sr AE, AM, CSM, SE, leaders, career-changers): ${icpNow.secondary||0} · outside: ${icpNow.off_icp||0} (${icpNow.off_icp_pct==null?"—":icpNow.off_icp_pct+"%"})</div></div></div>`);
+
+  // ================= Targets with filters =================
+  const tgtPane=(src,win)=>{const w=(FW[src]||{})[win];let tr=[`<tr><th>Step</th><th>${win==="this_month"?"This month":win==="matured"?"Full journeys":"Last 90 days"}</th><th>Target (best ever)</th><th>Performance</th><th>RAG</th></tr>`];
+    targets.forEach(t=>{const cur=w?(t.step==="B>G"?w.overall.SCR:w.stage[t.step]):null;const perf=(cur!=null&&t.target)?Math.round(1000*cur/t.target)/10:null;const rag=ragOf(perf);
+      tr.push(`<tr><td>${esc(t.name)}</td><td>${cur==null?"—":cur.toFixed(1)+"%"}</td><td>${t.target==null?"—":t.target.toFixed(1)+"%"}<span class="tile-s" style="display:block">${esc(t.best_month||"")}</span></td><td>${perf==null?"—":perf.toFixed(1)+"%"}</td><td><span class="rag" style="background:${ragCol(rag)}"></span> ${rag||"n/a"}</td></tr>`);});
+    return `<table class="compact">${tr.join("")}</table>${(!w||!w.counts.B)?'<div class="sub-h" style="margin-top:6px">No prospects in this view yet — rates appear as it fills.</div>':""}`;};
+  h.push(`<h2>Conversion targets — vs your best month on record</h2><div class="sub-h">Targets are <b>percentages, not volumes</b>: each step's target is the best conversion ever recorded at that step (shown under the target). Filter the performance read by channel and window — RAG recalculates live. Red &lt;${legend.red_below_pct}% of target · amber ${legend.red_below_pct}–${legend.amber_below_pct}% · green &gt;${legend.amber_below_pct}%. Historical chats without channel coding fill in as ledger syncs land.</div><div class="card scroll">`+
+    `<div>${SRCS.map((k,i)=>`<button class="wbtn tsrc${i===0?" on":""}" data-tsrc="${k}">${k==="all"?"All channels":k[0].toUpperCase()+k.slice(1)}</button>`).join("")}<span style="display:inline-block;width:18px"></span>${[["trailing_90","Last 90 days"],["this_month","This month"],["matured","Full journeys only"]].map((w,i)=>`<button class="wbtn twin${i===0?" on":""}" data-twin="${w[0]}">${w[1]}</button>`).join("")}</div><div id="tgt-pane">${tgtPane("all","trailing_90")}</div></div>`);
+
   const d=M.definitions||{},dq=M.data_quality||{};
-  h.push(`<footer><div class="defs"><div><b>Activity view.</b> ${esc(d.activity||"")}</div><div><b>Cohort view.</b> ${esc(d.cohort||"")}</div><div><b>Rates.</b> ${esc(d.rates||"")}</div><div><b>Legacy.</b> ${esc(d.legacy||"")}</div></div><div style="margin-top:12px" class="meta">Prospects ${dq.prospects||0} (ledger era ${dq.ledger_era_prospects||0} · legacy-synced ${dq.legacy_synced_prospects||0}) · events ${dq.events||0} · pending dates ${dq.pending_dates||0} · cutover ${esc(dq.cutover_date||"")} · TechSalesU Pte. Ltd. — pipeline publisher v1</div></footer>`);
+  h.push(`<footer><div class="defs"><div><b>Month by month (what happened when).</b> ${esc(d.activity||"")}</div><div><b>Month by month (how each intake converted).</b> ${esc(d.cohort||"")}</div><div><b>Rates.</b> ${esc(d.rates||"")}</div><div><b>Stages.</b> ${esc(d.stages||"")}</div><div><b>Targets.</b> ${esc(d.targets||"")}</div><div><b>Legacy.</b> ${esc(d.legacy||"")}</div></div><div style="margin-top:12px" class="meta">Prospects ${dq.prospects||0} (live-tracked ${dq.ledger_era_prospects||0} · synced from old chats ${dq.legacy_synced_prospects||0}) · events ${dq.events||0} · dates pending ${dq.pending_dates||0} · TechSalesU Pte. Ltd. — pipeline publisher v2.1</div></footer>`);
   app.innerHTML=h.join("");
-  document.querySelectorAll(".wbtn").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".wbtn").forEach(x=>x.classList.remove("on"));b.classList.add("on");document.querySelectorAll(".win").forEach(w=>w.style.display="none");const el=document.getElementById("win-"+b.dataset.w);if(el)el.style.display="block";}));
+
+  // -------- interactions
+  const state={fsrc:"all",fwin:"trailing_90",rsrc:"all",rwin:"all_time",tsrc:"all",twin:"trailing_90"};
+  const bind=(cls,key,paneId,paneFn,srcKey,winKey,noteId,notes)=>{document.querySelectorAll("."+cls).forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("."+cls).forEach(x=>x.classList.remove("on"));b.classList.add("on");
+    state[key]=b.dataset[key.toLowerCase()]||b.dataset[key];
+    document.getElementById(paneId).innerHTML=paneFn(state[srcKey],state[winKey]);
+    if(noteId&&notes){const n=notes.find(w=>w[0]===state[winKey]);if(n)document.getElementById(noteId).textContent=n[2];}
+  }));};
+  document.querySelectorAll(".fsrc").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".fsrc").forEach(x=>x.classList.remove("on"));b.classList.add("on");state.fsrc=b.dataset.fsrc;document.getElementById("funnel-pane").innerHTML=funnelPane(state.fsrc,state.fwin);}));
+  document.querySelectorAll(".fwin").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".fwin").forEach(x=>x.classList.remove("on"));b.classList.add("on");state.fwin=b.dataset.fwin;document.getElementById("funnel-pane").innerHTML=funnelPane(state.fsrc,state.fwin);const n=WINS.find(w=>w[0]===state.fwin);if(n)document.getElementById("fwin-note").textContent=n[2];}));
+  document.querySelectorAll(".rsrc").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".rsrc").forEach(x=>x.classList.remove("on"));b.classList.add("on");state.rsrc=b.dataset.rsrc;document.getElementById("rev-pane").innerHTML=revPane(state.rsrc,state.rwin);}));
+  document.querySelectorAll(".rwin").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".rwin").forEach(x=>x.classList.remove("on"));b.classList.add("on");state.rwin=b.dataset.rwin;document.getElementById("rev-pane").innerHTML=revPane(state.rsrc,state.rwin);}));
+  document.querySelectorAll(".tsrc").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tsrc").forEach(x=>x.classList.remove("on"));b.classList.add("on");state.tsrc=b.dataset.tsrc;document.getElementById("tgt-pane").innerHTML=tgtPane(state.tsrc,state.twin);}));
+  document.querySelectorAll(".twin").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".twin").forEach(x=>x.classList.remove("on"));b.classList.add("on");state.twin=b.dataset.twin;document.getElementById("tgt-pane").innerHTML=tgtPane(state.tsrc,state.twin);}));
 }
 function fail(msg){document.getElementById("app").innerHTML='<div class="state">'+esc(msg)+'</div>';document.getElementById("updated").textContent="Unavailable";}
 async function boot(){
@@ -161,7 +273,7 @@ async function boot(){
     const r=await fetch(url+(url.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
     if(!r.ok)throw new Error("HTTP "+r.status);
     const M=await r.json();if(!M||!M.months)throw new Error("unexpected payload");render(M);
-  }catch(e){fail("Could not load the latest numbers ("+e.message+"). Try again in a minute; the daily publisher writes metrics.json every morning at 07:00 Sydney.");}
+  }catch(e){fail("Could not load the latest numbers ("+e.message+"). Try again in a minute; the daily publisher writes fresh numbers every morning ~06:30 Sydney.");}
 }
 boot();
 })();
